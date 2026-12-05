@@ -18,6 +18,7 @@ public partial class App : Application
     private int _frame;
     private TrayMood _mood;
     private DateTime _doneUntilUtc;
+    private Toast? _toast;
 
     public override void Initialize()
     {
@@ -31,6 +32,7 @@ public partial class App : Application
             _updates = new UpdateService();
             _window = new MainWindow(_updates);
             _window.OverallChanged += UpdateTray;
+            _updates.Toast += ShowToast;
             BuildTray();
             // Started at sign-in it stays in the tray; started by hand too, if the setting says so.
             // Either way it shows when it needs setting up.
@@ -88,6 +90,18 @@ public partial class App : Application
         ShowIcon();
     }
 
+    // Not while the window has the focus: the list already says it.
+    private void ShowToast(string head, string line)
+    {
+        if (_window == null || !_window.ShowToasts || _window.IsActive) return;
+        if (_toast == null)
+        {
+            _toast = new Toast();
+            _toast.Clicked += ShowWindow;
+        }
+        _toast.Say(head, line);
+    }
+
     public void ShowWindow()
     {
         if (_window == null) return;
@@ -100,6 +114,7 @@ public partial class App : Application
     {
         _spin.Stop();
         if (_tray != null) _tray.IsVisible = false;
+        _toast?.Close();
         _window?.Quit();
         _updates?.Dispose();
         (ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.Shutdown();

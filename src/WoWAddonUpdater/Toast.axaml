@@ -1,0 +1,23 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="WoWAddonUpdater.Toast"
+        Title="WoW Addon Updater" Width="340" Height="88"
+        WindowDecorations="None" CanResize="False" ShowInTaskbar="False" Topmost="True" ShowActivated="False"
+        Background="Transparent" TransparencyLevelHint="Transparent" Cursor="Hand">
+  <Border x:Name="Card" Background="{DynamicResource AppSurfaceBrush}" BorderBrush="{DynamicResource AppLineBrush}"
+          BorderThickness="1" CornerRadius="10" Padding="14,10" Opacity="0">
+    <Border.Transitions>
+      <Transitions>
+        <DoubleTransition Property="Opacity" Duration="0:0:0.25" />
+      </Transitions>
+    </Border.Transitions>
+    <Grid ColumnDefinitions="36,*" ColumnSpacing="12">
+      <Image Source="/Assets/WoWAddonUpdater.png" Width="36" Height="36" VerticalAlignment="Center" />
+      <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+        <TextBlock Text="WOW ADDON UPDATER" FontSize="10" FontWeight="SemiBold" Opacity="0.6" />
+        <TextBlock x:Name="HeadText" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+        <TextBlock x:Name="LineText" FontSize="12" Opacity="0.75" TextTrimming="CharacterEllipsis" />
+      </StackPanel>
+    </Grid>
+  </Border>
+</Window>

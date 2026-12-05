@@ -9,6 +9,7 @@ public sealed class AddonRow : INotifyPropertyChanged
     private string _name = "", _installed = "", _latest = "", _status = "", _folders = "";
     private bool _updates = true, _isError, _isPart, _expanded;
     private int _partCount;
+    private DateTime? _updatedAt;
 
     internal AddonRow(string key, long? projectId)
     {
@@ -30,6 +31,22 @@ public sealed class AddonRow : INotifyPropertyChanged
     // Every folder it covers, for the tooltip.
     public string Folders { get => _folders; set => Set(ref _folders, value); }
     public bool IsError { get => _isError; set => Set(ref _isError, value); }
+
+    // When it last changed on disk, shown short with the full date in the tooltip.
+    public DateTime? UpdatedAt
+    {
+        get => _updatedAt;
+        set
+        {
+            if (!Set(ref _updatedAt, value)) return;
+            Raise(nameof(UpdatedText), nameof(UpdatedTip));
+        }
+    }
+    public string UpdatedText => _updatedAt is not { } at ? ""
+        : at.Date == DateTime.Today ? "Today " + at.ToString("t")
+        : at.Date == DateTime.Today.AddDays(-1) ? "Yesterday"
+        : at.Year == DateTime.Today.Year ? at.ToString("MMM d") : at.ToString("d");
+    public string? UpdatedTip => _updatedAt?.ToString("f");
     // A folder that comes with the addon above it, shown indented.
     public bool IsPart { get => _isPart; set => Set(ref _isPart, value); }
 

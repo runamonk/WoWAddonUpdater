@@ -15,8 +15,8 @@ internal sealed record WowFlavor(string Folder, string? GameVersion)
         && int.TryParse(b, out var minor) && int.TryParse(c, out var patch) ? major * 10000 + minor * 100 + patch : null;
 }
 
-// One folder in Interface\AddOns, read from its .toc.
-internal sealed record InstalledFolder(string Name, string Title, string? Version, long? ProjectId, string[] Dependencies);
+// One folder in Interface\AddOns, read from its .toc. Added is when the folder was made.
+internal sealed record InstalledFolder(string Name, string Title, string? Version, long? ProjectId, string[] Dependencies, DateTime? Added = null);
 
 internal static partial class WowInstall
 {
@@ -102,7 +102,7 @@ internal static partial class WowInstall
             if (name.StartsWith('.')) continue;
             var toc = PickToc(dir, gameInterface);
             if (toc == null) continue;
-            result.Add(ReadToc(name, toc));
+            result.Add(ReadToc(name, toc) with { Added = Directory.GetCreationTime(dir) });
         }
         return result;
     }

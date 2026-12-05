@@ -18,7 +18,7 @@
     <!-- Every tab gets the same height, so switching doesn't resize the window. -->
     <TabControl x:Name="Tabs" Padding="0,12,0,0">
       <TabItem Header="General">
-        <StackPanel Spacing="14" MinHeight="470">
+        <StackPanel Spacing="14" MinHeight="520">
           <TextBlock Text="STARTUP" FontSize="12" FontWeight="SemiBold" />
           <CheckBox x:Name="StartWithWindowsBox" Content="Start when I sign in to Windows" />
           <TextBlock Text="Starts quietly in the tray, so addons are kept up to date without you opening anything."
@@ -40,6 +40,9 @@
           <CheckBox x:Name="CollapseGroupsBox" Content="Collapse addons that come with extra folders" />
           <TextBlock Text="Folders such as QuestieDB are tucked under the addon they come with. Click the arrow next to one to see them."
                      TextWrapping="Wrap" Opacity="0.65" Margin="28,-8,0,0" />
+          <CheckBox x:Name="ShowToastsBox" Content="Pop up a note when an addon is updated" />
+          <TextBlock Text="A small card above the tray for a few seconds. Not while the window is in front."
+                     TextWrapping="Wrap" Opacity="0.65" Margin="28,-8,0,0" />
 
           <TextBlock Text="CLOSING" FontSize="12" FontWeight="SemiBold" Margin="0,10,0,0" />
           <TextBlock Text="Closing or minimizing the window keeps it running in the tray. To stop it, right-click the tray icon and choose Quit."
@@ -48,7 +51,7 @@
       </TabItem>
 
       <TabItem Header="World of Warcraft">
-        <StackPanel Spacing="14" MinHeight="470">
+        <StackPanel Spacing="14" MinHeight="520">
           <TextBlock Text="WORLD OF WARCRAFT FOLDER" FontSize="12" FontWeight="SemiBold" />
           <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
             <TextBox x:Name="WowFolderBox" CornerRadius="6" AutomationProperties.Name="World of Warcraft folder" />
@@ -65,7 +68,7 @@
       </TabItem>
 
       <TabItem Header="CurseForge">
-        <StackPanel Spacing="14" MinHeight="470">
+        <StackPanel Spacing="14" MinHeight="520">
           <TextBlock Text="WEBSITE" FontSize="12" FontWeight="SemiBold" />
           <TextBox x:Name="SiteBox" CornerRadius="6" AutomationProperties.Name="CurseForge website" />
           <TextBlock Text="Updates come straight from the CurseForge website, the same way your browser gets them. No account, no API key, no ads."

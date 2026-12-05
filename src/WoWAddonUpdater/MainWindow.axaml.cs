@@ -27,6 +27,7 @@ public partial class MainWindow : Window
     internal event Action? OverallChanged;
     internal bool Paused => _settings.Paused;
     internal bool StartMinimized => _settings.StartMinimized;
+    internal bool ShowToasts => _settings.ShowToasts;
     internal string OverallStatus { get; private set; } = "Starting…";
     internal TrayMood Mood { get; private set; } = TrayMood.Idle;
     // Nothing to do from the tray yet, so the window opens on start.
@@ -247,6 +248,7 @@ public partial class MainWindow : Window
         if (result == null) return;
         if (result.StartWithWindows != StartWithWindows.IsOn) StartWithWindows.Set(result.StartWithWindows);
         if (result.StartMinimized != _settings.StartMinimized) Save(_settings with { StartMinimized = result.StartMinimized });
+        if (result.ShowToasts != _settings.ShowToasts) Save(_settings with { ShowToasts = result.ShowToasts });
         if (result.AutoUpdateApp != _settings.AutoUpdateApp || result.AppCheckHours != _settings.AppCheckHours)
             Save(_settings with { AutoUpdateApp = result.AutoUpdateApp, AppCheckHours = result.AppCheckHours });
         // Only how the list looks, so no need to start checking again.
