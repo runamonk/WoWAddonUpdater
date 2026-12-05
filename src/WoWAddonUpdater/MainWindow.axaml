@@ -1,0 +1,122 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="using:WoWAddonUpdater"
+        x:Class="WoWAddonUpdater.MainWindow"
+        Icon="/Assets/WoWAddonUpdater.ico"
+        Title="WoW Addon Updater" Width="920" Height="680" MinWidth="680" MinHeight="460" WindowStartupLocation="CenterScreen"
+        Background="{DynamicResource AppSurfaceBrush}">
+  <Window.Styles>
+    <Style Selector="TextBlock.error">
+      <Setter Property="Foreground" Value="{DynamicResource AppErrorBrush}" />
+    </Style>
+    <Style Selector="TextBlock.head">
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="TextBlock.name">
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="Margin" Value="0,0,6,0" />
+    </Style>
+    <Style Selector="TextBlock.name.part">
+      <Setter Property="FontWeight" Value="Normal" />
+      <Setter Property="Margin" Value="16,0,6,0" />
+      <Setter Property="Opacity" Value="0.8" />
+    </Style>
+    <Style Selector="ListBox#AddonList ListBoxItem">
+      <Setter Property="Padding" Value="10,2" />
+    </Style>
+  </Window.Styles>
+  <Grid RowDefinitions="Auto,*,36">
+    <Border x:Name="Notice" Background="{DynamicResource AppNoticeBrush}" Padding="16,10" IsVisible="False">
+      <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+        <TextBlock x:Name="NoticeText" Foreground="{DynamicResource AppNoticeTextBrush}" TextWrapping="Wrap" VerticalAlignment="Center" />
+        <Button x:Name="NoticeAction" Grid.Column="1" Classes="action" IsVisible="False" Click="NoticeAction_Click" />
+        <Button Grid.Column="2" Content="Dismiss" Classes="quiet" Foreground="{DynamicResource AppNoticeTextBrush}" Click="Dismiss_Click" />
+      </Grid>
+    </Border>
+
+    <Grid Grid.Row="1" Margin="26,22,26,14" RowDefinitions="Auto,*,Auto,150" RowSpacing="14">
+      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+        <StackPanel Spacing="4">
+          <TextBlock Text="Addons" FontSize="23" FontWeight="SemiBold" />
+          <TextBlock x:Name="SubtitleText" TextWrapping="Wrap" Opacity="0.65" />
+        </StackPanel>
+        <Button x:Name="CheckButton" Grid.Column="1" Classes="action primary" Content="Check now" VerticalAlignment="Top" Click="CheckNow_Click" />
+      </Grid>
+
+      <!-- Header and rows share column widths, so they line up. -->
+      <Border Grid.Row="1" BorderBrush="{DynamicResource AppLineBrush}" BorderThickness="1" CornerRadius="8">
+        <Grid RowDefinitions="Auto,*">
+          <Border BorderBrush="{DynamicResource AppLineBrush}" BorderThickness="0,0,0,1" Padding="14,8">
+            <Grid ColumnDefinitions="44,*,120,190,220,40">
+              <TextBlock Classes="head" Text="ON" ToolTip.Tip="Untick to stop updating that addon" />
+              <TextBlock Classes="head" Grid.Column="1" Text="ADDON" Margin="24,0,0,0" />
+              <TextBlock Classes="head" Grid.Column="2" Text="INSTALLED" />
+              <TextBlock Classes="head" Grid.Column="3" Text="LATEST" />
+              <TextBlock Classes="head" Grid.Column="4" Text="STATUS" />
+            </Grid>
+          </Border>
+          <ListBox x:Name="AddonList" Grid.Row="1" Background="Transparent" Padding="4">
+            <ListBox.ItemTemplate>
+              <DataTemplate x:DataType="local:AddonRow">
+                <Grid ColumnDefinitions="44,*,120,190,220,40" Background="Transparent" ToolTip.Tip="{Binding Folders}">
+                  <CheckBox IsChecked="{Binding Updates}" IsEnabled="{Binding Linked}" MinWidth="0" VerticalAlignment="Center"
+                            AutomationProperties.Name="Keep this addon updated" />
+                  <!-- The arrow's slot is kept on every row, so names line up. -->
+                  <Grid Grid.Column="1" ColumnDefinitions="24,*,Auto">
+                    <Button Content="{Binding Chevron}" IsVisible="{Binding HasParts}" Classes="quiet" Width="22" Height="22" Padding="0" FontSize="12"
+                            HorizontalContentAlignment="Center" VerticalContentAlignment="Center" VerticalAlignment="Center"
+                            ToolTip.Tip="{Binding PartsTip}" AutomationProperties.Name="{Binding PartsTip}" Click="Expand_Click" />
+                    <TextBlock Grid.Column="1" Text="{Binding Name}" Classes="name" Classes.part="{Binding IsPart}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                    <TextBlock Grid.Column="2" Text="{Binding PartsText}" IsVisible="{Binding HasParts}" FontSize="11" Opacity="0.6"
+                               VerticalAlignment="Center" Margin="0,0,8,0" ToolTip.Tip="{Binding PartsTip}" />
+                  </Grid>
+                  <TextBlock Grid.Column="2" Text="{Binding Installed}" FontSize="12" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="0,0,8,0" />
+                  <TextBlock Grid.Column="3" Text="{Binding Latest}" FontSize="12" Opacity="0.75" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="0,0,8,0" />
+                  <TextBlock Grid.Column="4" Text="{Binding Status}" Classes.error="{Binding IsError}" FontSize="12" TextTrimming="CharacterEllipsis"
+                             VerticalAlignment="Center" ToolTip.Tip="{Binding Status}" />
+                  <Button Grid.Column="5" Content="⋯" Classes="quiet" Padding="8,2" HorizontalAlignment="Right" VerticalAlignment="Center"
+                          AutomationProperties.Name="More" Click="RowMenu_Click" />
+                </Grid>
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
+        </Grid>
+      </Border>
+
+      <Grid Grid.Row="2" ColumnDefinitions="*,Auto" Margin="0,6,0,0">
+        <TextBlock Text="ACTIVITY" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center" />
+        <Button Grid.Column="1" Classes="quiet" Content="Open log file" FontSize="12" Padding="8,3" Click="OpenLog_Click" />
+      </Grid>
+      <Border Grid.Row="3" BorderBrush="{DynamicResource AppLineBrush}" BorderThickness="1" CornerRadius="8">
+        <ListBox x:Name="ActivityList" Background="Transparent" FontSize="12" Padding="4" />
+      </Border>
+    </Grid>
+
+    <Border Grid.Row="2" BorderBrush="{DynamicResource AppLineBrush}" BorderThickness="0,1,0,0" Padding="12,0">
+      <Grid ColumnDefinitions="Auto,*,Auto" VerticalAlignment="Center">
+        <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center" Margin="0,0,6,0">
+          <Button x:Name="AppearanceButton" Classes="quiet" Width="30" Height="30" Padding="5" ToolTip.Tip="Color theme" AutomationProperties.Name="Color theme" Click="Theme_Click">
+            <Path Width="20" Height="20" Stretch="Uniform" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.5"
+                  Data="M 10,1 C 5,1 1,5 1,10 C 1,15 5,19 10,19 C 12,19 13,18 12,16 C 11,14 12,13 14,13 L 16,13 C 18,13 19,12 19,10 C 19,5 15,1 10,1 Z M 6,6 A 1,1 0 1 0 6,8 A 1,1 0 1 0 6,6 M 10,4 A 1,1 0 1 0 10,6 A 1,1 0 1 0 10,4 M 14,6 A 1,1 0 1 0 14,8 A 1,1 0 1 0 14,6 M 5,11 A 1,1 0 1 0 5,13 A 1,1 0 1 0 5,11" />
+          </Button>
+          <Button x:Name="PauseButton" Classes="quiet" Width="30" Height="30" Padding="5" ToolTip.Tip="Pause updates" AutomationProperties.Name="Pause updates" Click="Pause_Click">
+            <Path x:Name="PauseIcon" Width="20" Height="20" Stretch="Uniform" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.5"
+                  Data="M 7,4 L 7,16 M 13,4 L 13,16" />
+          </Button>
+          <Button x:Name="AppUpdateButton" Classes="quiet" Width="30" Height="30" Padding="5" AutomationProperties.Name="Update this app" Click="AppUpdate_Click">
+            <Path Width="20" Height="20" Stretch="Uniform" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.5"
+                  Data="M 10,15 L 10,3 M 5,8 L 10,3 L 15,8 M 3,18 L 17,18" />
+          </Button>
+          <Button x:Name="SettingsButton" Classes="quiet" Width="30" Height="30" Padding="5" ToolTip.Tip="Settings" AutomationProperties.Name="Settings" Click="Settings_Click">
+            <Path Width="20" Height="20" Stretch="Uniform" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.5"
+                  Data="M 13,10 A 3,3 0 1 0 7,10 A 3,3 0 1 0 13,10 M 16,10 A 6,6 0 1 0 4,10 A 6,6 0 1 0 16,10 M 10,1 L 10,4 M 10,16 L 10,19 M 1,10 L 4,10 M 16,10 L 19,10 M 3.6,3.6 L 5.8,5.8 M 14.2,14.2 L 16.4,16.4 M 3.6,16.4 L 5.8,14.2 M 14.2,5.8 L 16.4,3.6" />
+          </Button>
+        </StackPanel>
+        <TextBlock x:Name="FlavorText" Grid.Column="1" FontSize="11" Opacity="0.7" VerticalAlignment="Center" Margin="8,0" TextTrimming="CharacterEllipsis" />
+        <TextBlock x:Name="StatusText" Grid.Column="2" Text="Starting…" FontSize="11" Opacity="0.7" VerticalAlignment="Center" Margin="16,0" />
+      </Grid>
+    </Border>
+  </Grid>
+</Window>

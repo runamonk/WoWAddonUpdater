@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/WoWAddonUpdater.Core/WoWAddonUpdater.Core.csproj" />
+    <Project Path="src/WoWAddonUpdater/WoWAddonUpdater.csproj" />
+    <Project Path="src/WoWAddonUpdater.Updater/WoWAddonUpdater.Updater.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/WoWAddonUpdater.Tests/WoWAddonUpdater.Tests.csproj" />
+  </Folder>
+</Solution>
