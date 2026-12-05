@@ -30,6 +30,11 @@
           <TextBlock Text="UPDATES TO THIS APP" FontSize="12" FontWeight="SemiBold" Margin="0,10,0,0" />
           <CheckBox x:Name="AutoUpdateAppBox" Content="Keep WoW Addon Updater up to date" />
           <TextBlock x:Name="AutoUpdateAppHint" TextWrapping="Wrap" Opacity="0.65" Margin="28,-8,0,0" />
+          <StackPanel x:Name="AppCheckRow" Orientation="Horizontal" Spacing="10" Margin="28,0,0,0">
+            <TextBlock Text="Check for a new version every" VerticalAlignment="Center" />
+            <NumericUpDown x:Name="AppCheckHours" Width="120" Minimum="1" Maximum="720" Increment="1" FormatString="0" AutomationProperties.Name="Hours between checks for a new version" />
+            <TextBlock Text="hours" VerticalAlignment="Center" Opacity="0.65" />
+          </StackPanel>
 
           <TextBlock Text="ADDON LIST" FontSize="12" FontWeight="SemiBold" Margin="0,10,0,0" />
           <CheckBox x:Name="CollapseGroupsBox" Content="Collapse addons that come with extra folders" />

@@ -247,7 +247,8 @@ public partial class MainWindow : Window
         if (result == null) return;
         if (result.StartWithWindows != StartWithWindows.IsOn) StartWithWindows.Set(result.StartWithWindows);
         if (result.StartMinimized != _settings.StartMinimized) Save(_settings with { StartMinimized = result.StartMinimized });
-        if (result.AutoUpdateApp != _settings.AutoUpdateApp) Save(_settings with { AutoUpdateApp = result.AutoUpdateApp });
+        if (result.AutoUpdateApp != _settings.AutoUpdateApp || result.AppCheckHours != _settings.AppCheckHours)
+            Save(_settings with { AutoUpdateApp = result.AutoUpdateApp, AppCheckHours = result.AppCheckHours });
         // Only how the list looks, so no need to start checking again.
         if (result.CollapseGroups != _settings.CollapseGroups)
         {
