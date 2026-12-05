@@ -16,9 +16,9 @@ internal sealed record LogLine(DateTime Time, string Addon, string Text)
 // Folders are the ones this addon's download put in AddOns, so an update may remove them. Before its
 // first update that's just the folder whose .toc named the project.
 // TocVersion is what the .toc said when FileId was last known to be right; a different one means the
-// folder was changed by something else since.
+// folder was changed by something else since. UpdatedUtc is when this app last installed it.
 internal sealed record TrackedAddon(long ProjectId, string[] Folders, long? FileId = null, string? FileName = null, bool Paused = false,
-    string? TocVersion = null);
+    string? TocVersion = null, DateTime? UpdatedUtc = null);
 
 // Finds the addons, checks CurseForge and swaps folders. Everything runs on the UI thread except the
 // disk work, which goes to the thread pool.
@@ -60,6 +60,8 @@ internal sealed class UpdateService : IDisposable
 
     public event Action? Changed;
     public event Action<LogLine>? Logged;
+    // A heading and a line for the pop-up, when an addon starts and finishes updating.
+    public event Action<string, string>? Toast;
 
     private List<TrackedAddon> Tracked
     {
@@ -209,6 +211,8 @@ internal sealed class UpdateService : IDisposable
         }
 
         row.Status = $"Updating to {pick.DisplayName}…";
+        Toast?.Invoke($"Updating {row.Name}", $"to {pick.DisplayName}…");
+        var done = false;
         // Next to AddOns, so moving folders in is a rename on the same drive. WoW only loads from AddOns.
         var work = Path.Combine(Path.GetDirectoryName(AddOns)!, ".WoWAddonUpdater");
         try
@@ -222,16 +226,19 @@ internal sealed class UpdateService : IDisposable
             await _curse.DownloadAsync(addon.ProjectId, pick.Id, zip, ct);
             var folders = await Task.Run(() => Swap(AddOns, work, zip, addon.Folders), ct);
             // TocVersion is filled in once the new folders have been read.
-            Replace(addon with { FileId = pick.Id, FileName = pick.DisplayName, Folders = folders, TocVersion = null });
+            Replace(addon with { FileId = pick.Id, FileName = pick.DisplayName, Folders = folders, TocVersion = null, UpdatedUtc = DateTime.UtcNow });
+            done = true;
         }
         finally
         {
+            if (!done && !ct.IsCancellationRequested) Toast?.Invoke($"Couldn't update {row.Name}", "The old version is still there.");
             try { if (Directory.Exists(work)) Directory.Delete(work, true); }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Trace.TraceWarning(e.Message); }
         }
         row.Status = $"Updated at {DateTime.Now:t}";
         Updated++;
         Write(row.Name, $"Updated to {pick.DisplayName}");
+        Toast?.Invoke($"Updated {row.Name}", $"Now on {pick.DisplayName}");
         return true;
     }
 
@@ -381,6 +388,8 @@ internal sealed class UpdateService : IDisposable
             row.FirstFolder = main?.Name ?? all.FirstOrDefault() ?? "";
             row.Installed = main?.Version ?? "";
             row.Folders = string.Join(Environment.NewLine, all);
+            // Before this app has installed it, when the folder turned up is the best guess.
+            row.UpdatedAt = addon.UpdatedUtc?.ToLocalTime() ?? main?.Added;
             row.LoadUpdates(!addon.Paused);
             if (row.Latest.Length == 0 && addon.FileName != null) row.Latest = addon.FileName;
             if (addon.Paused && !row.IsError) row.Status = "Paused";
@@ -395,6 +404,7 @@ internal sealed class UpdateService : IDisposable
                 part.FirstFolder = folder.Name;
                 part.Installed = folder.Version ?? "";
                 part.Folders = folder.Name;
+                part.UpdatedAt = row.UpdatedAt;
                 part.Status = (addon.Paused ? "Paused with " : "Updated with ") + row.Name;
                 part.LoadUpdates(!addon.Paused);
                 parts.Add(part);
@@ -415,6 +425,7 @@ internal sealed class UpdateService : IDisposable
             row.FirstFolder = folder.Name;
             row.Installed = folder.Version ?? "";
             row.Folders = folder.Name;
+            row.UpdatedAt = folder.Added;
             row.Status = "Not linked to CurseForge";
             row.LoadUpdates(false);
             unlinked.Add(row);

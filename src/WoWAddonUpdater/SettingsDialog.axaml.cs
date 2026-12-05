@@ -7,7 +7,7 @@ namespace WoWAddonUpdater;
 
 public partial class SettingsDialog : Window
 {
-    internal sealed record Result(string? WowFolder, string? Flavor, string? SiteUrl, int CheckHours, bool StartWithWindows, bool CollapseGroups, bool StartMinimized, bool AutoUpdateApp, int AppCheckHours);
+    internal sealed record Result(string? WowFolder, string? Flavor, string? SiteUrl, int CheckHours, bool StartWithWindows, bool CollapseGroups, bool StartMinimized, bool AutoUpdateApp, int AppCheckHours, bool ShowToasts);
 
     private List<WowFlavor> _flavors = [];
 
@@ -22,6 +22,7 @@ public partial class SettingsDialog : Window
         StartWithWindowsBox.IsChecked = startWithWindows;
         CollapseGroupsBox.IsChecked = settings.CollapseGroups;
         StartMinimizedBox.IsChecked = settings.StartMinimized;
+        ShowToastsBox.IsChecked = settings.ShowToasts;
         AutoUpdateAppBox.IsChecked = settings.AutoUpdateApp;
         AutoUpdateAppHint.Text = $"Installs new releases from GitHub by itself, never in the middle of an addon update. You have version {MainWindow.AppVersion}.";
         AppCheckHours.Value = settings.AppCheckHours;
@@ -93,7 +94,7 @@ public partial class SettingsDialog : Window
         }
         // Saved as null while it's the default, so a changed default still applies.
         Close(new Result(folder, SelectedFlavor, site.Length == 0 || site == AppSettings.DefaultSite ? null : site,
-            (int)(CheckHours.Value ?? 12), StartWithWindowsBox.IsChecked == true, CollapseGroupsBox.IsChecked == true, StartMinimizedBox.IsChecked == true, AutoUpdateAppBox.IsChecked == true, (int)(AppCheckHours.Value ?? 24)));
+            (int)(CheckHours.Value ?? 12), StartWithWindowsBox.IsChecked == true, CollapseGroupsBox.IsChecked == true, StartMinimizedBox.IsChecked == true, AutoUpdateAppBox.IsChecked == true, (int)(AppCheckHours.Value ?? 24), ShowToastsBox.IsChecked == true));
     }
 
     private void Cancel_Click(object? sender, RoutedEventArgs e) => Close();
