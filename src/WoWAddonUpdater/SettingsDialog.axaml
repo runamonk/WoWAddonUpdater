@@ -1,0 +1,88 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="WoWAddonUpdater.SettingsDialog"
+        Title="Settings" Width="520" SizeToContent="Height" CanResize="False"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
+        Background="{DynamicResource AppSurfaceBrush}">
+  <Window.Styles>
+    <!-- Fluent's tab headers are sized for page titles. -->
+    <Style Selector="TabItem">
+      <Setter Property="FontSize" Value="14" />
+      <Setter Property="MinHeight" Value="34" />
+      <Setter Property="Padding" Value="10,4" />
+    </Style>
+  </Window.Styles>
+  <StackPanel Margin="26" Spacing="14">
+    <TextBlock Text="Settings" FontSize="23" FontWeight="SemiBold" />
+
+    <!-- Every tab gets the same height, so switching doesn't resize the window. -->
+    <TabControl x:Name="Tabs" Padding="0,12,0,0">
+      <TabItem Header="General">
+        <StackPanel Spacing="14" MinHeight="470">
+          <TextBlock Text="STARTUP" FontSize="12" FontWeight="SemiBold" />
+          <CheckBox x:Name="StartWithWindowsBox" Content="Start when I sign in to Windows" />
+          <TextBlock Text="Starts quietly in the tray, so addons are kept up to date without you opening anything."
+                     TextWrapping="Wrap" Opacity="0.65" Margin="28,-8,0,0" />
+          <CheckBox x:Name="StartMinimizedBox" Content="Start minimized to the tray" />
+          <TextBlock Text="Also when you start it yourself. Click the tray icon, or start it again, to open the window."
+                     TextWrapping="Wrap" Opacity="0.65" Margin="28,-8,0,0" />
+
+          <TextBlock Text="UPDATES TO THIS APP" FontSize="12" FontWeight="SemiBold" Margin="0,10,0,0" />
+          <CheckBox x:Name="AutoUpdateAppBox" Content="Keep WoW Addon Updater up to date" />
+          <TextBlock x:Name="AutoUpdateAppHint" TextWrapping="Wrap" Opacity="0.65" Margin="28,-8,0,0" />
+
+          <TextBlock Text="ADDON LIST" FontSize="12" FontWeight="SemiBold" Margin="0,10,0,0" />
+          <CheckBox x:Name="CollapseGroupsBox" Content="Collapse addons that come with extra folders" />
+          <TextBlock Text="Folders such as QuestieDB are tucked under the addon they come with. Click the arrow next to one to see them."
+                     TextWrapping="Wrap" Opacity="0.65" Margin="28,-8,0,0" />
+
+          <TextBlock Text="CLOSING" FontSize="12" FontWeight="SemiBold" Margin="0,10,0,0" />
+          <TextBlock Text="Closing or minimizing the window keeps it running in the tray. To stop it, right-click the tray icon and choose Quit."
+                     TextWrapping="Wrap" Opacity="0.65" />
+        </StackPanel>
+      </TabItem>
+
+      <TabItem Header="World of Warcraft">
+        <StackPanel Spacing="14" MinHeight="470">
+          <TextBlock Text="WORLD OF WARCRAFT FOLDER" FontSize="12" FontWeight="SemiBold" />
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+            <TextBox x:Name="WowFolderBox" CornerRadius="6" AutomationProperties.Name="World of Warcraft folder" />
+            <Button Grid.Column="1" Classes="action quiet" Content="Browse…" Click="Browse_Click" />
+          </Grid>
+          <TextBlock Text="The one with _retail_, _classic_ and the rest in it, such as C:\Program Files (x86)\World of Warcraft."
+                     TextWrapping="Wrap" Opacity="0.65" Margin="0,-8,0,0" />
+
+          <TextBlock Text="GAME VERSION" FontSize="12" FontWeight="SemiBold" Margin="0,10,0,0" />
+          <ComboBox x:Name="FlavorBox" HorizontalAlignment="Stretch" AutomationProperties.Name="Game version" />
+          <TextBlock x:Name="FlavorHint" TextWrapping="Wrap" Opacity="0.65" Margin="0,-8,0,0" />
+          <TextBlock x:Name="WowError" Foreground="{DynamicResource AppErrorBrush}" TextWrapping="Wrap" IsVisible="False" />
+        </StackPanel>
+      </TabItem>
+
+      <TabItem Header="CurseForge">
+        <StackPanel Spacing="14" MinHeight="470">
+          <TextBlock Text="WEBSITE" FontSize="12" FontWeight="SemiBold" />
+          <TextBox x:Name="SiteBox" CornerRadius="6" AutomationProperties.Name="CurseForge website" />
+          <TextBlock Text="Updates come straight from the CurseForge website, the same way your browser gets them. No account, no API key, no ads."
+                     TextWrapping="Wrap" Opacity="0.65" Margin="0,-8,0,0" />
+          <TextBlock x:Name="SiteError" Text="That isn't a web address. Leave it empty for www.curseforge.com."
+                     Foreground="{DynamicResource AppErrorBrush}" TextWrapping="Wrap" IsVisible="False" />
+
+          <TextBlock Text="CHECKING" FontSize="12" FontWeight="SemiBold" Margin="0,10,0,0" />
+          <StackPanel Orientation="Horizontal" Spacing="10">
+            <TextBlock Text="Check for updates every" VerticalAlignment="Center" />
+            <NumericUpDown x:Name="CheckHours" Width="120" Minimum="1" Maximum="720" Increment="1" FormatString="0" AutomationProperties.Name="Hours between checks" />
+            <TextBlock Text="hours" VerticalAlignment="Center" Opacity="0.65" />
+          </StackPanel>
+          <TextBlock Text="Counted from the last check, even across restarts, so starting the computer doesn't set off another one. Check now, in the window or the tray, checks straight away, even while updates are paused."
+                     TextWrapping="Wrap" Opacity="0.65" Margin="0,-8,0,0" />
+        </StackPanel>
+      </TabItem>
+    </TabControl>
+
+    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+      <Button Classes="action quiet" Content="Cancel" Click="Cancel_Click" />
+      <Button Classes="action" Content="Save" Background="{DynamicResource AppAccentBrush}" Foreground="{DynamicResource AppAccentTextBrush}" Click="Save_Click" />
+    </StackPanel>
+  </StackPanel>
+</Window>
