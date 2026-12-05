@@ -7,7 +7,7 @@ namespace WoWAddonUpdater;
 
 public partial class SettingsDialog : Window
 {
-    internal sealed record Result(string? WowFolder, string? Flavor, string? SiteUrl, int CheckHours, bool StartWithWindows, bool CollapseGroups, bool StartMinimized, bool AutoUpdateApp);
+    internal sealed record Result(string? WowFolder, string? Flavor, string? SiteUrl, int CheckHours, bool StartWithWindows, bool CollapseGroups, bool StartMinimized, bool AutoUpdateApp, int AppCheckHours);
 
     private List<WowFlavor> _flavors = [];
 
@@ -23,7 +23,10 @@ public partial class SettingsDialog : Window
         CollapseGroupsBox.IsChecked = settings.CollapseGroups;
         StartMinimizedBox.IsChecked = settings.StartMinimized;
         AutoUpdateAppBox.IsChecked = settings.AutoUpdateApp;
-        AutoUpdateAppHint.Text = $"Checks GitHub once a day and installs new releases by itself, never in the middle of an addon update. You have version {MainWindow.AppVersion}.";
+        AutoUpdateAppHint.Text = $"Installs new releases from GitHub by itself, never in the middle of an addon update. You have version {MainWindow.AppVersion}.";
+        AppCheckHours.Value = settings.AppCheckHours;
+        AppCheckRow.IsEnabled = settings.AutoUpdateApp;
+        AutoUpdateAppBox.IsCheckedChanged += (_, _) => AppCheckRow.IsEnabled = AutoUpdateAppBox.IsChecked == true;
         WowFolderBox.Text = settings.WowFolder;
         SiteBox.Text = settings.Site;
         CheckHours.Value = settings.CheckHours;
@@ -90,7 +93,7 @@ public partial class SettingsDialog : Window
         }
         // Saved as null while it's the default, so a changed default still applies.
         Close(new Result(folder, SelectedFlavor, site.Length == 0 || site == AppSettings.DefaultSite ? null : site,
-            (int)(CheckHours.Value ?? 12), StartWithWindowsBox.IsChecked == true, CollapseGroupsBox.IsChecked == true, StartMinimizedBox.IsChecked == true, AutoUpdateAppBox.IsChecked == true));
+            (int)(CheckHours.Value ?? 12), StartWithWindowsBox.IsChecked == true, CollapseGroupsBox.IsChecked == true, StartMinimizedBox.IsChecked == true, AutoUpdateAppBox.IsChecked == true, (int)(AppCheckHours.Value ?? 24)));
     }
 
     private void Cancel_Click(object? sender, RoutedEventArgs e) => Close();

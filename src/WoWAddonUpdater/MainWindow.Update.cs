@@ -18,7 +18,7 @@ public partial class MainWindow
     private const string LatestReleaseUrl = "https://api.github.com/repos/runamonk/WoWAddonUpdater/releases/latest";
     private const string UpdaterName = "WoWAddonUpdater.Updater.exe";
     private static readonly string UpdateFolder = Path.Combine(Path.GetTempPath(), "WoWAddonUpdater-update");
-    private readonly DispatcherTimer _appUpdateTimer = new() { Interval = TimeSpan.FromHours(1) };
+    private readonly DispatcherTimer _appUpdateTimer = new() { Interval = TimeSpan.FromMinutes(10) };
     private bool _checkingApp;
 
     private void InitializeAppUpdates()
@@ -28,7 +28,8 @@ public partial class MainWindow
         // Left over from the last update. The updater may still be exiting, so this is best effort.
         try { if (Directory.Exists(UpdateFolder)) Directory.Delete(UpdateFolder, true); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
-        // It lives in the tray for weeks, so it looks every hour; GitHub is asked at most once a day.
+        // It lives in the tray for weeks, so it looks at the clock every 10 minutes; GitHub is only asked
+        // once AppCheckHours have passed since the last time.
         _appUpdateTimer.Tick += async (_, _) => await AutoUpdateApp();
         _appUpdateTimer.Start();
         DispatcherTimer.RunOnce(async () => await AutoUpdateApp(), TimeSpan.FromSeconds(30));
@@ -40,7 +41,8 @@ public partial class MainWindow
     private async Task AutoUpdateApp()
     {
         if (!_settings.AutoUpdateApp || !Version.TryParse(AppVersion, out _) || _quitting) return;
-        if (_settings.AppCheckUtc is { } last && DateTime.UtcNow - last < TimeSpan.FromDays(1) && last <= DateTime.UtcNow) return;
+        var every = TimeSpan.FromHours(Math.Max(1, _settings.AppCheckHours));
+        if (_settings.AppCheckUtc is { } last && DateTime.UtcNow - last < every && last <= DateTime.UtcNow) return;
         try { await CheckForAppUpdate(automatic: true); }
         catch (Exception e) { _updates.Write("", "Couldn't update WoW Addon Updater itself: " + e.Message); }
     }

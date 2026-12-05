@@ -26,7 +26,7 @@ Local builds are version `0.0.0-dev` and never update themselves.
 
 ## Release
 
-Push a tag such as `v1.2.3`. The Build workflow tests, publishes, zips and creates the GitHub release, and installed copies pick it up within a day. A tag with a dash, such as `v1.2.3-test`, makes a pre-release, which the app never installs.
+Push a tag such as `v1.2.3`. The Build workflow tests, publishes, zips and creates the GitHub release, and installed copies pick it up within 24 hours (Settings → General sets how often they look). A tag with a dash, such as `v1.2.3-test`, makes a pre-release, which the app never installs.
 
 ## Where things are kept
 
