@@ -40,7 +40,7 @@ catch (Exception e)
 try
 {
     var start = new ProcessStartInfo(exe) { UseShellExecute = true, WorkingDirectory = app };
-    if (tray) start.ArgumentList.Add("--tray");
+    start.ArgumentList.Add(tray ? "--tray" : "--show");
     Process.Start(start);
 }
 catch (Exception e) { MessageBoxW(0, "WoW Addon Updater could not be started.\n\n" + e.Message, "WoW Addon Updater update", Warning); }

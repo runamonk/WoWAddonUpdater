@@ -36,7 +36,7 @@ public partial class App : Application
             BuildTray();
             // Started at sign-in it stays in the tray; started by hand too, if the setting says so.
             // Either way it shows when it needs setting up.
-            if (_window.NeedsSetup || !Program.StartInTray && !_window.StartMinimized) _window.Show();
+            if (_window.NeedsSetup || Program.StartShown || !Program.StartInTray && !_window.StartMinimized) _window.Show();
             _ = _window.StartAsync();
         }
         base.OnFrameworkInitializationCompleted();
