@@ -7,7 +7,7 @@ namespace WoWAddonUpdater;
 public sealed class AddonRow : INotifyPropertyChanged
 {
     private string _name = "", _installed = "", _latest = "", _status = "", _folders = "";
-    private bool _updates = true, _isError, _isPart, _expanded, _hasPage;
+    private bool _updates = true, _isError, _isPart, _expanded, _hasPage, _hasMatches;
     private int _partCount;
     private DateTime? _updatedAt;
 
@@ -33,6 +33,8 @@ public sealed class AddonRow : INotifyPropertyChanged
     public bool IsError { get => _isError; set => Set(ref _isError, value); }
     // Its installed version's own CurseForge page is known, so the version opens it.
     public bool HasPage { get => _hasPage; set => Set(ref _hasPage, value); }
+    // Unlinked, and a CurseForge search found some it might be, so the status opens the choice.
+    public bool HasMatches { get => _hasMatches; set => Set(ref _hasMatches, value); }
 
     // When it last changed on disk, shown short with the full date in the tooltip.
     public DateTime? UpdatedAt

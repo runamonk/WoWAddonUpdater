@@ -84,7 +84,7 @@ internal sealed partial class CurseForge(HttpClient http, string site)
         input = input.Trim();
         if (long.TryParse(input, NumberStyles.None, CultureInfo.InvariantCulture, out var id)) return id;
         if (!Uri.TryCreate(input, UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https"))
-            throw new IOException("Paste the addon's CurseForge link or its Project ID.");
+            throw new IOException("Paste the addon's CurseForge link, the name at the end of it (such as daylightui), or its Project ID.");
         if (ProjectLink().Match(uri.AbsolutePath) is { Success: true } link) return long.Parse(link.Groups[1].Value, CultureInfo.InvariantCulture);
         using var response = await http.GetAsync(uri, ct);
         Check(response);
@@ -93,6 +93,11 @@ internal sealed partial class CurseForge(HttpClient http, string site)
             return long.Parse(found.Groups.Cast<Group>().Skip(1).First(g => g.Success).Value, CultureInfo.InvariantCulture);
         throw new IOException("Couldn't find the Project ID on that page. Copy the Project ID number from the addon's page and paste that instead.");
     }
+
+    // The Project ID on an addon's page, when it's there.
+    public static long? ProjectIdFrom(string html) =>
+        PageId().Match(html) is { Success: true } found
+            ? long.Parse(found.Groups.Cast<Group>().Skip(1).First(g => g.Success).Value, CultureInfo.InvariantCulture) : null;
 
     private static void Check(HttpResponseMessage response)
     {

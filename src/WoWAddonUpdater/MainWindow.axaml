@@ -117,7 +117,11 @@
                   <TextBlock Grid.Column="3" Text="{Binding Latest}" FontSize="12" Opacity="0.75" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="0,0,8,0" />
                   <TextBlock Grid.Column="4" Text="{Binding UpdatedText}" FontSize="12" Opacity="0.75" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
                              Margin="0,0,8,0" ToolTip.Tip="{Binding UpdatedTip}" />
-                  <TextBlock Grid.Column="5" Text="{Binding Status}" Classes.error="{Binding IsError}" FontSize="12" TextTrimming="CharacterEllipsis"
+                  <Button Grid.Column="5" Classes="link" IsVisible="{Binding HasMatches}" VerticalAlignment="Center"
+                          ToolTip.Tip="Choose which CurseForge addon this is" AutomationProperties.Name="Choose a CurseForge match" Click="Matches_Click">
+                    <TextBlock Text="{Binding Status}" FontSize="12" TextTrimming="CharacterEllipsis" />
+                  </Button>
+                  <TextBlock Grid.Column="5" Text="{Binding Status}" IsVisible="{Binding !HasMatches}" Classes.error="{Binding IsError}" FontSize="12" TextTrimming="CharacterEllipsis"
                              VerticalAlignment="Center" ToolTip.Tip="{Binding Status}" />
                   <Button Grid.Column="6" Content="⋯" Classes="quiet" Padding="8,2" HorizontalAlignment="Right" VerticalAlignment="Center"
                           AutomationProperties.Name="More" Click="RowMenu_Click" />

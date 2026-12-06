@@ -15,10 +15,16 @@ internal sealed record WowFlavor(string Folder, string? GameVersion)
         && int.TryParse(b, out var minor) && int.TryParse(c, out var patch) ? major * 10000 + minor * 100 + patch : null;
 }
 
+// What a CurseForge search found for an unlinked folder, for the user to pick from or turn down.
+internal sealed record LinkMatch(string Folder, string Title, string? Version, string? Author, List<LinkCandidate> Candidates);
+
+// One addon of that name on CurseForge. HasVersion is whether the installed version is among its files.
+internal sealed record LinkCandidate(string Slug, string Name, string Page, long ProjectId, string? Authors, string? Latest, bool HasVersion);
+
 // One folder in Interface\AddOns, read from its .toc. Added is when the folder was made; Slug is its
 // CurseForge page name, which a few addons give.
 internal sealed record InstalledFolder(string Name, string Title, string? Version, long? ProjectId, string[] Dependencies, DateTime? Added = null,
-    string? Slug = null);
+    string? Slug = null, string? Author = null);
 
 internal static partial class WowInstall
 {
@@ -144,7 +150,8 @@ internal static partial class WowInstall
             .SelectMany(h => (headers.GetValueOrDefault(h) ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
             .ToArray();
         return new InstalledFolder(folder, title.Length > 0 ? title : folder, headers.GetValueOrDefault("Version"), project, deps,
-            Slug: headers.GetValueOrDefault("X-Slug"));
+            Slug: headers.GetValueOrDefault("X-Slug"),
+            Author: headers.TryGetValue("Author", out var a) ? Colors().Replace(a, "").Trim() : null);
     }
 
     private static string? Header(string toc, string name)
