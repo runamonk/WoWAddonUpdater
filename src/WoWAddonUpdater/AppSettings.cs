@@ -8,7 +8,7 @@ internal sealed record AppSettings(bool? DarkTheme = null, string? ColorTheme = 
     int? WindowX = null, int? WindowY = null, double? WindowWidth = null, double? WindowHeight = null,
     string? WowFolder = null, string? Flavor = null, string? SiteUrl = null, int CheckHours = 12, bool Paused = false,
     bool CollapseGroups = true, bool StartMinimized = true, bool AutoUpdateApp = true, DateTime? AppCheckUtc = null, int AppCheckHours = 24,
-    bool ShowToasts = true)
+    bool ShowToasts = true, double[]? Columns = null, string? LastVersion = null)
 {
     public const string DefaultSite = "https://www.curseforge.com";
 

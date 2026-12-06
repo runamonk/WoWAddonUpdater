@@ -23,6 +23,37 @@
       <Setter Property="Margin" Value="16,0,6,0" />
       <Setter Property="Opacity" Value="0.8" />
     </Style>
+    <!-- Drag handles on the column edges, drawn as a faint line. -->
+    <Style Selector="Thumb.col">
+      <Setter Property="Width" Value="9" />
+      <Setter Property="Margin" Value="0,0,-4,0" />
+      <Setter Property="HorizontalAlignment" Value="Right" />
+      <Setter Property="Cursor" Value="SizeWestEast" />
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Border Background="Transparent">
+            <Border Width="1" Margin="0,2" Background="{DynamicResource AppLineBrush}" />
+          </Border>
+        </ControlTemplate>
+      </Setter>
+    </Style>
+    <!-- The installed version opens its changelog. -->
+    <Style Selector="Button.link">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="MinHeight" Value="0" />
+      <Setter Property="HorizontalAlignment" Value="Left" />
+      <Setter Property="Foreground" Value="{DynamicResource AppAccentBrush}" />
+      <Setter Property="Cursor" Value="Hand" />
+    </Style>
+    <Style Selector="Button.link:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Foreground" Value="{DynamicResource AppAccentBrush}" />
+    </Style>
+    <Style Selector="Button.link:pointerover TextBlock">
+      <Setter Property="TextDecorations" Value="Underline" />
+    </Style>
     <Style Selector="ListBox#AddonList ListBoxItem">
       <Setter Property="Padding" Value="10,2" />
     </Style>
@@ -49,19 +80,24 @@
       <Border Grid.Row="1" BorderBrush="{DynamicResource AppLineBrush}" BorderThickness="1" CornerRadius="8">
         <Grid RowDefinitions="Auto,*">
           <Border BorderBrush="{DynamicResource AppLineBrush}" BorderThickness="0,0,0,1" Padding="14,8">
-            <Grid ColumnDefinitions="44,*,120,180,110,220,40">
+            <!-- Widths come from the settings; drag a column's right edge to change it. -->
+            <Grid x:Name="HeaderGrid" ColumnDefinitions="44,220,100,180,110,*,40">
               <TextBlock Classes="head" Text="ON" ToolTip.Tip="Untick to stop updating that addon" />
               <TextBlock Classes="head" Grid.Column="1" Text="ADDON" Margin="24,0,0,0" />
-              <TextBlock Classes="head" Grid.Column="2" Text="INSTALLED" />
+              <TextBlock Classes="head" Grid.Column="2" Text="INSTALLED" ToolTip.Tip="Click a version to see what's new in it" />
               <TextBlock Classes="head" Grid.Column="3" Text="LATEST" />
               <TextBlock Classes="head" Grid.Column="4" Text="UPDATED" />
               <TextBlock Classes="head" Grid.Column="5" Text="STATUS" />
+              <Thumb Grid.Column="1" Classes="col" Tag="1" DragDelta="Column_DragDelta" DragCompleted="Column_DragCompleted" />
+              <Thumb Grid.Column="2" Classes="col" Tag="2" DragDelta="Column_DragDelta" DragCompleted="Column_DragCompleted" />
+              <Thumb Grid.Column="3" Classes="col" Tag="3" DragDelta="Column_DragDelta" DragCompleted="Column_DragCompleted" />
+              <Thumb Grid.Column="4" Classes="col" Tag="4" DragDelta="Column_DragDelta" DragCompleted="Column_DragCompleted" />
             </Grid>
           </Border>
           <ListBox x:Name="AddonList" Grid.Row="1" Background="Transparent" Padding="4">
             <ListBox.ItemTemplate>
               <DataTemplate x:DataType="local:AddonRow">
-                <Grid ColumnDefinitions="44,*,120,180,110,220,40" Background="Transparent" ToolTip.Tip="{Binding Folders}">
+                <Grid Classes="row" ColumnDefinitions="44,220,100,180,110,*,40" Loaded="Row_Loaded" Background="Transparent" ToolTip.Tip="{Binding Folders}">
                   <CheckBox IsChecked="{Binding Updates}" IsEnabled="{Binding Linked}" MinWidth="0" VerticalAlignment="Center"
                             AutomationProperties.Name="Keep this addon updated" />
                   <!-- The arrow's slot is kept on every row, so names line up. -->
@@ -73,7 +109,11 @@
                     <TextBlock Grid.Column="2" Text="{Binding PartsText}" IsVisible="{Binding HasParts}" FontSize="11" Opacity="0.6"
                                VerticalAlignment="Center" Margin="0,0,8,0" ToolTip.Tip="{Binding PartsTip}" />
                   </Grid>
-                  <TextBlock Grid.Column="2" Text="{Binding Installed}" FontSize="12" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="0,0,8,0" />
+                  <Button Grid.Column="2" Classes="link" IsVisible="{Binding HasPage}" VerticalAlignment="Center" Margin="0,0,8,0"
+                          ToolTip.Tip="What's new in this version" AutomationProperties.Name="What's new in this version" Click="Changelog_Click">
+                    <TextBlock Text="{Binding Installed}" FontSize="12" TextTrimming="CharacterEllipsis" />
+                  </Button>
+                  <TextBlock Grid.Column="2" Text="{Binding Installed}" IsVisible="{Binding !HasPage}" FontSize="12" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="0,0,8,0" />
                   <TextBlock Grid.Column="3" Text="{Binding Latest}" FontSize="12" Opacity="0.75" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="0,0,8,0" />
                   <TextBlock Grid.Column="4" Text="{Binding UpdatedText}" FontSize="12" Opacity="0.75" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
                              Margin="0,0,8,0" ToolTip.Tip="{Binding UpdatedTip}" />

@@ -8,6 +8,7 @@ using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Markup.Xaml.MarkupExtensions;
 using Avalonia.Media;
+using Avalonia.VisualTree;
 
 namespace WoWAddonUpdater;
 
@@ -23,6 +24,8 @@ public partial class MainWindow : Window
     private Func<Task>? _noticeAction;
     // Which notice is showing, so fixing the setup only clears the setup notice.
     private string? _noticeKind;
+    // ADDON, INSTALLED, LATEST and UPDATED; STATUS takes what's left.
+    private readonly double[] _columns = [220, 100, 180, 110];
 
     internal event Action? OverallChanged;
     internal bool Paused => _settings.Paused;
@@ -83,7 +86,36 @@ public partial class MainWindow : Window
             Save(_settings with { WowFolder = wow, Flavor = _settings.Flavor ?? DefaultFlavor(wow) });
         }
         UpdatePauseButton();
+        if (_settings.Columns is { Length: 4 } saved) saved.CopyTo(_columns, 0);
+        ApplyColumns();
         InitializeAppUpdates();
+    }
+
+    private void Column_DragDelta(object? sender, VectorEventArgs e)
+    {
+        if (sender is not Thumb { Tag: string tag }) return;
+        var i = int.Parse(tag) - 1;
+        _columns[i] = Math.Clamp(_columns[i] + e.Vector.X, 50, 800);
+        ApplyColumns();
+    }
+
+    private void Column_DragCompleted(object? sender, VectorEventArgs e) => Save(_settings with { Columns = [.. _columns] });
+
+    // A row that scrolls into view picks up the current widths.
+    private void Row_Loaded(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Grid row) SetWidths(row);
+    }
+
+    private void ApplyColumns()
+    {
+        SetWidths(HeaderGrid);
+        foreach (var row in AddonList.GetVisualDescendants().OfType<Grid>().Where(g => g.Classes.Contains("row"))) SetWidths(row);
+    }
+
+    private void SetWidths(Grid grid)
+    {
+        for (var i = 0; i < _columns.Length; i++) grid.ColumnDefinitions[i + 1].Width = new GridLength(_columns[i]);
     }
 
     // _retail_ if it has addons, else whichever has the most.
@@ -163,13 +195,59 @@ public partial class MainWindow : Window
         {
             // Works on a paused one too: that's the point of asking.
             Item("Update now", () => _updates.RunAsync(row.ProjectId));
+            // Only with the version's real page, which has the changelog.
+            if (row.HasPage) Item($"What's new in {(row.Installed.Length > 0 ? row.Installed : "this version")}", () => ShowChangelog(row));
             Item("Open on CurseForge", () => Open(_updates.ProjectUrl(row)));
+            Item("Edit link to CurseForge…", () => SetPage(row));
         }
         else Item("Link to CurseForge…", () => Link(row));
         menu.Items.Add(new Separator());
         Item("Open folder", () => Open(_updates.FolderPath(row)));
         button.Flyout = menu;
         menu.ShowAt(button);
+    }
+
+    private async void Changelog_Click(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Button { DataContext: AddonRow row }) await Run(() => ShowChangelog(row));
+    }
+
+    private async Task ShowChangelog(AddonRow row)
+    {
+        if (_updates.FilePage(row) is not { } page)
+        {
+            ShowNotice($"It doesn't know which CurseForge file of {row.Name} is installed yet. It will after the next check.");
+            return;
+        }
+        await Open(page);
+        if (!_updates.HasSlug(row))
+            ShowNotice($"That's {row.Name}'s main page. To go straight to the installed version, choose Edit link to CurseForge… in its ⋯ menu and paste its page link.");
+    }
+
+    // Manual fallback when the website blocks automatic page lookup.
+    private async Task SetPage(AddonRow row)
+    {
+        var dialog = Dialog("Edit link to CurseForge");
+        var current = _updates.ProjectUrl(row);
+        var box = new TextBox { CornerRadius = new CornerRadius(6), PlaceholderText = "https://www.curseforge.com/wow/addons/…", Text = current };
+        var accept = new Button { Content = "Save", Classes = { "action", "primary" } };
+        var cancel = new Button { Content = "Cancel", IsCancel = true, Classes = { "action", "quiet" } };
+        // Empty is an answer too: it clears the page. Cancel gives null.
+        accept.Click += (_, _) => dialog.Close(box.Text?.Trim() ?? "");
+        cancel.Click += (_, _) => dialog.Close(null);
+        box.KeyDown += (_, e) => { if (e.Key == Key.Enter) dialog.Close(box.Text?.Trim() ?? ""); };
+        dialog.Content = new StackPanel { Margin = new Thickness(26), Spacing = 14, Children =
+        {
+            new TextBlock { Text = "Edit link to CurseForge", FontSize = 23, FontWeight = FontWeight.SemiBold },
+            new TextBlock { Text = $"{row.Name}'s CurseForge page. A /projects/ link only reaches its main page; paste the address from your " +
+                "browser instead, such as …/wow/addons/daylightui, and clicking its version opens that version's page, changelog included.", TextWrapping = TextWrapping.Wrap },
+            box,
+            new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Spacing = 8, Children = { cancel, accept } }
+        }};
+        dialog.Opened += (_, _) => box.Focus();
+        var input = await ShowOwnedDialogAsync<string?>(dialog);
+        if (input == null || input == current) return;
+        _updates.SetSlug(row, input);
     }
 
     private static Task Open(string target)

@@ -90,10 +90,9 @@ public partial class App : Application
         ShowIcon();
     }
 
-    // Not while the window has the focus: the list already says it.
-    private void ShowToast(string head, string line)
+    internal void ShowToast(string head, string line)
     {
-        if (_window == null || !_window.ShowToasts || _window.IsActive) return;
+        if (_window == null || !_window.ShowToasts) return;
         if (_toast == null)
         {
             _toast = new Toast();

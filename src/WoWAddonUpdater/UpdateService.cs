@@ -16,9 +16,10 @@ internal sealed record LogLine(DateTime Time, string Addon, string Text)
 // Folders are the ones this addon's download put in AddOns, so an update may remove them. Before its
 // first update that's just the folder whose .toc named the project.
 // TocVersion is what the .toc said when FileId was last known to be right; a different one means the
-// folder was changed by something else since. UpdatedUtc is when this app last installed it.
+// folder was changed by something else since. UpdatedUtc is when this app last installed it. Slug is the
+// name in its CurseForge page's address, when it's been given one.
 internal sealed record TrackedAddon(long ProjectId, string[] Folders, long? FileId = null, string? FileName = null, bool Paused = false,
-    string? TocVersion = null, DateTime? UpdatedUtc = null);
+    string? TocVersion = null, DateTime? UpdatedUtc = null, string? Slug = null);
 
 // Finds the addons, checks CurseForge and swaps folders. Everything runs on the UI thread except the
 // disk work, which goes to the thread pool.
@@ -37,6 +38,7 @@ internal sealed class UpdateService : IDisposable
     private readonly Dictionary<string, AddonRow> _rows = [];
     private AppSettings _settings = new();
     private CurseForge _curse = null!;
+    private bool _skipPageLookup;
     private CancellationTokenSource _cts = new();
     private List<InstalledFolder> _installed = [];
 
@@ -119,6 +121,7 @@ internal sealed class UpdateService : IDisposable
     {
         if (Busy) return;
         Busy = true;
+        _skipPageLookup = false;
         Updated = 0;
         Changed?.Invoke();
         var ct = _cts.Token;
@@ -180,6 +183,31 @@ internal sealed class UpdateService : IDisposable
     private async Task<bool> CheckAsync(TrackedAddon addon, AddonRow row, CancellationToken ct)
     {
         row.Status = "Checking…";
+        if (Slug(addon) == null && !_skipPageLookup)
+        {
+            try
+            {
+                if (await BrowserPageLookup.FindAsync(_curse.ProjectUrl(addon.ProjectId), ct) is { } slug)
+                {
+                    addon = addon with { Slug = slug };
+                    Replace(addon);
+                    SaveStore();
+                    row.HasPage = addon.FileId != null;
+                    Write(row.Name, $"Found CurseForge page: {_curse.AddonPage(slug)}");
+                }
+                else
+                {
+                    _skipPageLookup = true;
+                    Write(row.Name, "Background page lookup timed out; skipping page lookups for this check.");
+                }
+            }
+            catch (Exception e) when (e is IOException or HttpRequestException ||
+                e is OperationCanceledException && !ct.IsCancellationRequested)
+            {
+                _skipPageLookup = true;
+                Write(row.Name, "Page lookup failed; continuing the update check. " + e.Message);
+            }
+        }
         var files = await _curse.FilesAsync(addon.ProjectId, ct);
         var pick = CurseForge.Pick(files, Flavor?.GameVersion);
         if (pick == null)
@@ -206,6 +234,7 @@ internal sealed class UpdateService : IDisposable
             // The first check only learns which file is installed; nothing to download.
             if (fileId == null || addon.TocVersion == null)
                 Replace(addon with { FileId = pick.Id, FileName = pick.DisplayName, TocVersion = row.Installed });
+            row.HasPage = Slug(addon) != null;
             row.Status = "Up to date";
             return false;
         }
@@ -391,6 +420,7 @@ internal sealed class UpdateService : IDisposable
             // Before this app has installed it, when the folder turned up is the best guess.
             row.UpdatedAt = addon.UpdatedUtc?.ToLocalTime() ?? main?.Added;
             row.LoadUpdates(!addon.Paused);
+            row.HasPage = addon.FileId != null && Slug(addon) != null;
             if (row.Latest.Length == 0 && addon.FileName != null) row.Latest = addon.FileName;
             if (addon.Paused && !row.IsError) row.Status = "Paused";
             else if (row.Status.Length == 0 || row.Status == "Paused") row.Status = "Not checked yet";
@@ -486,17 +516,46 @@ internal sealed class UpdateService : IDisposable
     public async Task LinkAsync(AddonRow row, string input)
     {
         var id = await _curse.ResolveAsync(input, _cts.Token);
+        // A page link carries the page's name too; a bare Project ID doesn't.
+        var slug = long.TryParse(input.Trim(), out _) ? null : CurseForge.SlugFrom(input);
         var list = Tracked;
         var existing = list.FindIndex(t => t.ProjectId == id);
-        if (existing >= 0) list[existing] = list[existing] with { Folders = [.. list[existing].Folders, row.FirstFolder] };
-        else list.Add(new TrackedAddon(id, [row.FirstFolder]));
+        if (existing >= 0) list[existing] = list[existing] with { Folders = [.. list[existing].Folders, row.FirstFolder], Slug = list[existing].Slug ?? slug };
+        else list.Add(new TrackedAddon(id, [row.FirstFolder], Slug: slug));
         SaveStore();
         Write(row.Name, $"Linked to CurseForge project {id}");
         await RefreshAsync();
         await RunAsync(id);
     }
 
-    public string ProjectUrl(AddonRow row) => row.ProjectId is { } id ? _curse.ProjectUrl(id) : _settings.Site;
+    // The CurseForge page of the file this app knows is installed. Null when it doesn't know yet.
+    public string? FilePage(AddonRow row) =>
+        row.ProjectId is { } id && Tracked.FirstOrDefault(t => t.ProjectId == id) is { FileId: { } fileId } addon
+            ? _curse.FilePage(id, fileId, Slug(addon)) : null;
+
+    public bool HasSlug(AddonRow row) => PageUrl(row) != null;
+
+    // The addon's CurseForge page when its name is known.
+    public string? PageUrl(AddonRow row) =>
+        row.ProjectId is { } id && Tracked.FirstOrDefault(t => t.ProjectId == id) is { } addon && Slug(addon) is { } slug ? _curse.AddonPage(slug) : null;
+
+    // Given by hand, or by the addon's own .toc.
+    private string? Slug(TrackedAddon addon) =>
+        addon.Slug ?? _installed.FirstOrDefault(f => f.ProjectId == addon.ProjectId && f.Slug != null)?.Slug;
+
+    // Empty, or a /projects/123 link, forgets the one given by hand, so the .toc's, if any, is used again.
+    public void SetSlug(AddonRow row, string input)
+    {
+        var slug = input.Trim().Length == 0 || CurseForge.IsProjectLink(input) ? null : CurseForge.SlugFrom(input)
+            ?? throw new IOException("That isn't an addon's CurseForge page. Paste one such as https://www.curseforge.com/wow/addons/daylightui.");
+        if (row.ProjectId is not { } id || Tracked.FirstOrDefault(t => t.ProjectId == id) is not { } addon) return;
+        Replace(addon with { Slug = slug });
+        SaveStore();
+        BuildRows();
+        Write(row.Name, slug != null ? $"CurseForge page set to {slug}" : "CurseForge page cleared");
+    }
+
+    public string ProjectUrl(AddonRow row) => PageUrl(row) ?? (row.ProjectId is { } id ? _curse.ProjectUrl(id) : _settings.Site);
 
     public string FolderPath(AddonRow row) => Path.Combine(AddOns, row.FirstFolder);
 

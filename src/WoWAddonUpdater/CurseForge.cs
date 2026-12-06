@@ -59,6 +59,25 @@ internal sealed partial class CurseForge(HttpClient http, string site)
         await response.Content.CopyToAsync(file, ct);
     }
 
+    // Without the page name, use the main page; /projects/123/files/456 is a 404.
+    public string FilePage(long projectId, long fileId, string? slug) =>
+        slug != null ? $"{site}/wow/addons/{slug}/files/{fileId}" : ProjectUrl(projectId);
+
+    public string AddonPage(string slug) => $"{site}/wow/addons/{slug}";
+
+    // A /projects/123 link names no page, only the project.
+    public static bool IsProjectLink(string input) =>
+        Uri.TryCreate(input.Trim(), UriKind.Absolute, out var uri) && ProjectLink().IsMatch(uri.AbsolutePath);
+
+    // daylightui from https://www.curseforge.com/wow/addons/daylightui/files/all, or from daylightui itself.
+    public static string? SlugFrom(string input)
+    {
+        input = input.Trim();
+        if (Uri.TryCreate(input, UriKind.Absolute, out var uri)) input = uri.AbsolutePath;
+        var match = AddonSlug().Match(input);
+        return match.Success ? match.Groups[1].Value.ToLowerInvariant() : null;
+    }
+
     // A project ID, a /projects/123 link, or an addon page link, which is read for its ID.
     public async Task<long> ResolveAsync(string input, CancellationToken ct)
     {
@@ -94,6 +113,10 @@ internal sealed partial class CurseForge(HttpClient http, string site)
             if (p.Name.Equals(name, StringComparison.OrdinalIgnoreCase)) return p.Value;
         return null;
     }
+
+    [GeneratedRegex(@"^(?:/wow/addons/)?([a-z0-9][a-z0-9-]*)(?:/|$)", RegexOptions.IgnoreCase)]
+    private static partial Regex AddonSlug();
+
 
     [GeneratedRegex(@"^/projects/(\d+)", RegexOptions.IgnoreCase)]
     private static partial Regex ProjectLink();

@@ -15,8 +15,10 @@ internal sealed record WowFlavor(string Folder, string? GameVersion)
         && int.TryParse(b, out var minor) && int.TryParse(c, out var patch) ? major * 10000 + minor * 100 + patch : null;
 }
 
-// One folder in Interface\AddOns, read from its .toc. Added is when the folder was made.
-internal sealed record InstalledFolder(string Name, string Title, string? Version, long? ProjectId, string[] Dependencies, DateTime? Added = null);
+// One folder in Interface\AddOns, read from its .toc. Added is when the folder was made; Slug is its
+// CurseForge page name, which a few addons give.
+internal sealed record InstalledFolder(string Name, string Title, string? Version, long? ProjectId, string[] Dependencies, DateTime? Added = null,
+    string? Slug = null);
 
 internal static partial class WowInstall
 {
@@ -141,7 +143,8 @@ internal static partial class WowInstall
         var deps = new[] { "Dependencies", "RequiredDeps", "OptionalDeps" }
             .SelectMany(h => (headers.GetValueOrDefault(h) ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
             .ToArray();
-        return new InstalledFolder(folder, title.Length > 0 ? title : folder, headers.GetValueOrDefault("Version"), project, deps);
+        return new InstalledFolder(folder, title.Length > 0 ? title : folder, headers.GetValueOrDefault("Version"), project, deps,
+            Slug: headers.GetValueOrDefault("X-Slug"));
     }
 
     private static string? Header(string toc, string name)
