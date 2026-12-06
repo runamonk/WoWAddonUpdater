@@ -36,4 +36,14 @@ public sealed class PickTests
     [InlineData(null, null)]
     public void GameVersionGivesTheTocInterface(string? version, int? expected) =>
         Assert.Equal(expected, new WowFlavor("_x_", version).Interface);
+
+    [Theory]
+    [InlineData("https://www.curseforge.com/wow/addons/daylightui", "daylightui")]
+    [InlineData("https://www.curseforge.com/wow/addons/DaylightUI/files/all?page=1&pageSize=20", "daylightui")]
+    [InlineData("https://www.curseforge.com/wow/addons/weakauras-2/files/10069294", "weakauras-2")]
+    [InlineData("krowi-world-map-buttons", "krowi-world-map-buttons")]
+    [InlineData("https://www.curseforge.com/projects/1712997", null)]
+    [InlineData("https://www.curseforge.com/", null)]
+    public void SlugComesFromThePageLink(string input, string? expected) =>
+        Assert.Equal(expected, CurseForge.SlugFrom(input));
 }

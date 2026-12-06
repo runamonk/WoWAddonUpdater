@@ -33,6 +33,10 @@ public partial class MainWindow
         _appUpdateTimer.Tick += async (_, _) => await AutoUpdateApp();
         _appUpdateTimer.Start();
         DispatcherTimer.RunOnce(async () => await AutoUpdateApp(), TimeSpan.FromSeconds(30));
+        // The first start after an update says so.
+        if (Version.TryParse(_settings.LastVersion, out var last) && Version.TryParse(AppVersion, out var now) && now > last)
+            DispatcherTimer.RunOnce(() => (Application.Current as App)?.ShowToast("Updated WoW Addon Updater", $"Now on {AppVersion}"), TimeSpan.FromSeconds(2));
+        if (_settings.LastVersion != AppVersion) Save(_settings with { LastVersion = AppVersion });
     }
 
     private async void AppUpdate_Click(object? sender, RoutedEventArgs e) => await Run(() => CheckForAppUpdate(automatic: false));
@@ -85,6 +89,7 @@ public partial class MainWindow
             // Not halfway through swapping someone's addon folders.
             while (_updates.Busy) await Task.Delay(TimeSpan.FromSeconds(5));
             _updates.Write("", $"Downloading WoW Addon Updater {latest} (you have {AppVersion})");
+            (Application.Current as App)?.ShowToast("Updating WoW Addon Updater", $"to {latest}, back in a moment…");
             Directory.CreateDirectory(UpdateFolder);
             var zip = Path.Combine(UpdateFolder, $"WoWAddonUpdater-{latest}.zip");
             await Download(http, asset.GetProperty("browser_download_url").GetString()!, zip, digest["sha256:".Length..], latest);
