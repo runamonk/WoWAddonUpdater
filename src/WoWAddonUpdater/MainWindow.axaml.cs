@@ -200,7 +200,12 @@ public partial class MainWindow : Window
             Item("Open on CurseForge", () => Open(_updates.ProjectUrl(row)));
             Item("Edit link to CurseForge…", () => SetPage(row));
         }
-        else Item("Link to CurseForge…", () => Link(row));
+        else
+        {
+            if (row.HasMatches) Item("Choose CurseForge match…", () => ChooseMatch(row));
+            Item("Link to CurseForge…", () => Link(row));
+            if (!row.IsPart) Item("Find on CurseForge", () => _updates.SearchAgainAsync(row));
+        }
         menu.Items.Add(new Separator());
         Item("Open folder", () => Open(_updates.FolderPath(row)));
         button.Flyout = menu;
@@ -250,6 +255,76 @@ public partial class MainWindow : Window
         _updates.SetSlug(row, input);
     }
 
+    private async void Matches_Click(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Button { DataContext: AddonRow row }) await Run(() => ChooseMatch(row));
+    }
+
+    private async Task ChooseMatch(AddonRow row)
+    {
+        if (_updates.Matches(row) is not { } match) return;
+        var (answered, picked) = await AskMatch(match);
+        if (!answered) return;
+        if (picked == null) _updates.DismissMatches(row);
+        else await _updates.LinkMatchAsync(row, picked);
+    }
+
+    // A CurseForge search found addons with the same name as an unlinked one. Linking lets this app replace the
+    // folder with that project's files, so the user picks one or none, with everything known about each.
+    // Closing it answers nothing, and it can be asked again.
+    private async Task<(bool Answered, LinkCandidate? Picked)> AskMatch(LinkMatch match)
+    {
+        var dialog = Dialog("Link to CurseForge?");
+        dialog.Width = 520;
+        var version = match.Version ?? "(none given)";
+        var link = new Button { Content = "Link it", Classes = { "action", "primary" } };
+        // Not the cancel button: Escape should only close it, not turn them all down for good.
+        var skip = new Button { Content = match.Candidates.Count == 1 ? "Not this one" : "None of these", Classes = { "action", "quiet" } };
+        LinkCandidate? picked = null;
+        var list = new StackPanel { Spacing = 12 };
+        var choices = new List<RadioButton>();
+        foreach (var candidate in match.Candidates)
+        {
+            var choice = new RadioButton { GroupName = "match", Content = new SelectableTextBlock { TextWrapping = TextWrapping.Wrap, Text =
+                $"{candidate.Name}\n{candidate.Page}\nBy: {candidate.Authors ?? "(couldn't tell)"}\nProject ID: {candidate.ProjectId}\n" +
+                $"Latest file: {candidate.Latest ?? "(none)"}\n" +
+                (candidate.HasVersion ? $"Version {version} is among its files." : $"Version {version} isn't among its files.") } };
+            choice.IsCheckedChanged += (_, _) =>
+            {
+                if (choice.IsChecked != true) return;
+                picked = candidate;
+                link.IsEnabled = true;
+            };
+            var open = new Button { Content = "Open page", Classes = { "action", "quiet" }, VerticalAlignment = VerticalAlignment.Top };
+            open.Click += async (_, _) => await Open(candidate.Page);
+            var line = new DockPanel { Children = { open, choice } };
+            DockPanel.SetDock(open, Dock.Right);
+            list.Children.Add(line);
+            choices.Add(choice);
+        }
+        // The only one that has the installed version is almost certainly it.
+        var likely = match.Candidates.Where(c => c.HasVersion).ToList();
+        if (likely.Count == 1) choices[match.Candidates.IndexOf(likely[0])].IsChecked = true;
+        link.IsEnabled = picked != null;
+        link.Click += (_, _) => dialog.Close((true, picked));
+        skip.Click += (_, _) => dialog.Close((true, (LinkCandidate?)null));
+        dialog.KeyDown += (_, e) => { if (e.Key == Key.Escape) dialog.Close(); };
+        dialog.Content = new StackPanel { Margin = new Thickness(26), Spacing = 14, Children =
+        {
+            new TextBlock { Text = "Link to CurseForge?", FontSize = 23, FontWeight = FontWeight.SemiBold },
+            new TextBlock { TextWrapping = TextWrapping.Wrap, Text = (match.Candidates.Count == 1
+                ? $"Searching CurseForge for {match.Title} found an addon by that name."
+                : $"Searching CurseForge for {match.Title} found {match.Candidates.Count} addons by that name.") +
+                " If you link one, this app keeps the folder updated from it, replacing what's there. One that doesn't have your version may be a different addon." },
+            new SelectableTextBlock { TextWrapping = TextWrapping.Wrap, Text =
+                $"Installed: {match.Title}\nFolder: {match.Folder}\nVersion: {version}\nBy: {match.Author ?? "(none given)"}" },
+            new ScrollViewer { MaxHeight = 420, Content = list },
+            new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Spacing = 8, Children = { skip, link } }
+        }};
+        // Closing it gives the default: not answered.
+        return await ShowOwnedDialogAsync<(bool, LinkCandidate?)>(dialog);
+    }
+
     private static Task Open(string target)
     {
         Process.Start(new ProcessStartInfo(target) { UseShellExecute = true });
@@ -259,7 +334,7 @@ public partial class MainWindow : Window
     private async Task Link(AddonRow row)
     {
         var dialog = Dialog("Link to CurseForge");
-        var box = new TextBox { CornerRadius = new CornerRadius(6), PlaceholderText = "https://www.curseforge.com/wow/addons/… or 123456" };
+        var box = new TextBox { CornerRadius = new CornerRadius(6), PlaceholderText = "https://www.curseforge.com/wow/addons/…, daylightui or 123456" };
         var accept = new Button { Content = "Link", Classes = { "action", "primary" } };
         var cancel = new Button { Content = "Cancel", IsCancel = true, Classes = { "action", "quiet" } };
         accept.Click += (_, _) => dialog.Close(box.Text?.Trim());
@@ -268,8 +343,8 @@ public partial class MainWindow : Window
         dialog.Content = new StackPanel { Margin = new Thickness(26), Spacing = 14, Children =
         {
             new TextBlock { Text = "Link to CurseForge", FontSize = 23, FontWeight = FontWeight.SemiBold },
-            new TextBlock { Text = $"{row.Name} doesn't say which CurseForge project it is. Paste its CurseForge page link or its Project ID, " +
-                "shown on the page under About Project. The next update replaces the folder with CurseForge's copy.", TextWrapping = TextWrapping.Wrap },
+            new TextBlock { Text = $"{row.Name} doesn't say which CurseForge project it is. Paste its CurseForge page link, or just the name at the end of it " +
+                "(daylightui in …/wow/addons/daylightui). Its Project ID works too. The next update replaces the folder with CurseForge's copy.", TextWrapping = TextWrapping.Wrap },
             box,
             new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Spacing = 8, Children = { cancel, accept } }
         }};

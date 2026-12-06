@@ -35,6 +35,10 @@ internal sealed class UpdateService : IDisposable
         PooledConnectionLifetime = TimeSpan.FromMinutes(10)
     }) { Timeout = TimeSpan.FromMinutes(2) };
     private readonly Dictionary<string, List<TrackedAddon>> _store = ReadStore();
+    // Unlinked folders already searched for on CurseForge, as flavor/folder, with what was found that's still for
+    // the user to choose from; empty when nothing was, or they said none of it. Each is only searched once.
+    private static readonly string SearchedPath = Path.Combine(AppSettings.Folder, "searched.json");
+    private readonly Dictionary<string, List<LinkCandidate>> _searched = ReadSearched();
     private readonly Dictionary<string, AddonRow> _rows = [];
     private AppSettings _settings = new();
     private CurseForge _curse = null!;
@@ -116,7 +120,8 @@ internal sealed class UpdateService : IDisposable
         catch (OperationCanceledException) { }
     }
 
-    // Checks every addon that isn't paused, or just the one given, paused or not.
+    // Checks every addon that isn't paused, or just the one given, paused or not. A full check also searches
+    // CurseForge for unlinked addons it hasn't before.
     public async Task RunAsync(long? only = null)
     {
         if (Busy) return;
@@ -128,6 +133,7 @@ internal sealed class UpdateService : IDisposable
         try
         {
             if (!await RefreshAsync()) return;
+            if (only == null) await FindUnlinkedAsync(ct);
             var todo = Tracked.Where(t => only == null ? !t.Paused : t.ProjectId == only).ToList();
             var installed = new List<long>();
             for (var i = 0; i < todo.Count; i++)
@@ -177,6 +183,126 @@ internal sealed class UpdateService : IDisposable
             SaveStore();
             Changed?.Invoke();
         }
+    }
+
+    // Addons whose .toc names no CurseForge project are searched for by title, each only once. What's found is kept
+    // for the user to choose from by clicking the row's status; nothing is linked without them. Just the one folder
+    // when given, searched or not.
+    private async Task FindUnlinkedAsync(CancellationToken ct, string? only = null)
+    {
+        foreach (var row in Rows.Where(r => r.ProjectId == null && !r.IsPart &&
+            (only == null ? !_searched.ContainsKey(SearchedKey(r.FirstFolder)) : r.FirstFolder == only)).ToList())
+        {
+            if (_skipPageLookup) break;
+            if (_installed.FirstOrDefault(f => f.Name.Equals(row.FirstFolder, StringComparison.OrdinalIgnoreCase)) is not { } folder) continue;
+            Progress = $"Looking for {row.Name} on CurseForge";
+            row.Status = "Looking on CurseForge…";
+            row.IsError = false;
+            Changed?.Invoke();
+            try
+            {
+                var candidates = new List<LinkCandidate>();
+                var installed = folder.Version ?? "";
+                var (matches, seen) = await BrowserPageLookup.SearchAsync(_settings.Site, folder.Title, folder.Name, ct);
+                foreach (var (found, name, projectId, authors) in matches)
+                {
+                    var files = await _curse.FilesAsync(projectId, ct);
+                    candidates.Add(new LinkCandidate(found, name, _curse.AddonPage(found), projectId, authors,
+                        CurseForge.Pick(files, Flavor?.GameVersion)?.DisplayName,
+                        installed.Length > 0 && files.Any(f => SameVersion(installed, f.DisplayName, f.FileName))));
+                }
+                // Searched: it isn't searched for again unless asked. A failed search is tried next check.
+                _searched[SearchedKey(folder.Name)] = candidates;
+                SaveSearched();
+                ShowSearch(row);
+                Write(row.Name, candidates.Count == 0
+                    ? $"Not found on CurseForge by its name (the search page had {seen} addon links); link it by hand if it's there"
+                    : $"Found {candidates.Count} on CurseForge with its name: {string.Join(", ", candidates.Select(c => c.Page))}. Click its status to choose.");
+            }
+            catch (Exception e) when (e is IOException or HttpRequestException or JsonException ||
+                e is OperationCanceledException && !ct.IsCancellationRequested)
+            {
+                _skipPageLookup = true;
+                row.Status = "CurseForge search failed";
+                row.IsError = true;
+                Write(row.Name, "CurseForge search failed; skipping searches for this check. " + e.Message);
+            }
+        }
+    }
+
+    // From the row's menu: search CurseForge for this unlinked addon again, even if it has been before.
+    public async Task SearchAgainAsync(AddonRow row)
+    {
+        if (Busy || row.ProjectId != null) return;
+        Busy = true;
+        _skipPageLookup = false;
+        Changed?.Invoke();
+        try { await FindUnlinkedAsync(_cts.Token, row.FirstFolder); }
+        catch (OperationCanceledException) { }
+        finally
+        {
+            Busy = false;
+            Progress = null;
+            Changed?.Invoke();
+        }
+    }
+
+    // What the search found for an unlinked row, for the user to choose from. Null when there's nothing to choose.
+    public LinkMatch? Matches(AddonRow row) =>
+        _searched.GetValueOrDefault(SearchedKey(row.FirstFolder)) is { Count: > 0 } candidates &&
+        _installed.FirstOrDefault(f => f.Name.Equals(row.FirstFolder, StringComparison.OrdinalIgnoreCase)) is { } folder
+            ? new LinkMatch(folder.Name, folder.Title, folder.Version, folder.Author, candidates) : null;
+
+    // The user picked one of the search's results.
+    public async Task LinkMatchAsync(AddonRow row, LinkCandidate chosen)
+    {
+        var list = Tracked;
+        var existing = list.FindIndex(t => t.ProjectId == chosen.ProjectId);
+        if (existing >= 0) list[existing] = list[existing] with { Folders = [.. list[existing].Folders, row.FirstFolder], Slug = list[existing].Slug ?? chosen.Slug };
+        else list.Add(new TrackedAddon(chosen.ProjectId, [row.FirstFolder], Slug: chosen.Slug));
+        SaveStore();
+        _searched.Remove(SearchedKey(row.FirstFolder));
+        SaveSearched();
+        Write(row.Name, $"Linked to CurseForge: {chosen.Page} (project {chosen.ProjectId})");
+        await RefreshAsync();
+        await RunAsync(chosen.ProjectId);
+    }
+
+    // The user said none of the search's results is it.
+    public void DismissMatches(AddonRow row)
+    {
+        _searched[SearchedKey(row.FirstFolder)] = [];
+        SaveSearched();
+        ShowSearch(row);
+        Write(row.Name, "None of the CurseForge matches is it, as asked; link it by hand if it's there");
+    }
+
+    // An unlinked row's status says what the search made of it.
+    private void ShowSearch(AddonRow row)
+    {
+        var found = _searched.GetValueOrDefault(SearchedKey(row.FirstFolder));
+        row.HasMatches = found is { Count: > 0 };
+        row.Status = found == null ? "Not linked to CurseForge"
+            : found.Count == 0 ? "No CurseForge match; link it by hand"
+            : $"{found.Count} {(found.Count == 1 ? "match" : "matches")} on CurseForge, click to choose";
+    }
+
+    private string SearchedKey(string folder) => (_settings.Flavor ?? "") + "/" + folder;
+
+    private static Dictionary<string, List<LinkCandidate>> ReadSearched()
+    {
+        try
+        {
+            return File.Exists(SearchedPath)
+                ? JsonSerializer.Deserialize<Dictionary<string, List<LinkCandidate>>>(File.ReadAllText(SearchedPath)) ?? [] : [];
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException) { return []; }
+    }
+
+    private void SaveSearched()
+    {
+        try { AtomicFile.WriteAllText(SearchedPath, JsonSerializer.Serialize(_searched, new JsonSerializerOptions { WriteIndented = true })); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Write("", "Could not save the search results: " + e.Message); }
     }
 
     // True when it installed something.
@@ -456,7 +582,7 @@ internal sealed class UpdateService : IDisposable
             row.Installed = folder.Version ?? "";
             row.Folders = folder.Name;
             row.UpdatedAt = folder.Added;
-            row.Status = "Not linked to CurseForge";
+            ShowSearch(row);
             row.LoadUpdates(false);
             unlinked.Add(row);
         }
@@ -515,15 +641,24 @@ internal sealed class UpdateService : IDisposable
     // For a folder whose .toc doesn't say which project it is.
     public async Task LinkAsync(AddonRow row, string input)
     {
-        var id = await _curse.ResolveAsync(input, _cts.Token);
-        // A page link carries the page's name too; a bare Project ID doesn't.
-        var slug = long.TryParse(input.Trim(), out _) ? null : CurseForge.SlugFrom(input);
+        // A page link, or just the page's name, is read for its Project ID in the hidden browser, since the site
+        // turns plain requests for its pages away. A Project ID or /projects/ link names no page; the check that
+        // follows looks that up.
+        input = input.Trim();
+        string? slug = null;
+        if (!long.TryParse(input, out _) && !CurseForge.IsProjectLink(input) &&
+            (!Uri.TryCreate(input, UriKind.Absolute, out var uri) || uri.AbsolutePath.StartsWith("/wow/addons/", StringComparison.OrdinalIgnoreCase)))
+            slug = CurseForge.SlugFrom(input);
+        var id = slug != null
+            ? await BrowserPageLookup.ProjectIdAsync(_settings.Site, slug, _cts.Token)
+                ?? throw new IOException($"Couldn't find an addon called {slug} on CurseForge. Check the name, or paste its Project ID.")
+            : await _curse.ResolveAsync(input, _cts.Token);
         var list = Tracked;
         var existing = list.FindIndex(t => t.ProjectId == id);
         if (existing >= 0) list[existing] = list[existing] with { Folders = [.. list[existing].Folders, row.FirstFolder], Slug = list[existing].Slug ?? slug };
         else list.Add(new TrackedAddon(id, [row.FirstFolder], Slug: slug));
         SaveStore();
-        Write(row.Name, $"Linked to CurseForge project {id}");
+        Write(row.Name, slug != null ? $"Linked to CurseForge: {_curse.AddonPage(slug)} (project {id})" : $"Linked to CurseForge project {id}");
         await RefreshAsync();
         await RunAsync(id);
     }
