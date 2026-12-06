@@ -12,11 +12,14 @@ class Program
 
     // --tray is how Windows starts it at sign-in: hidden, unless it still needs setting up.
     public static bool StartInTray { get; private set; }
+    // --show is how the updater restarts it when its window was open, start-minimized or not.
+    public static bool StartShown { get; private set; }
 
     [STAThread]
     public static void Main(string[] args)
     {
         StartInTray = args.Contains("--tray", StringComparer.OrdinalIgnoreCase);
+        StartShown = args.Contains("--show", StringComparer.OrdinalIgnoreCase);
         // Two copies would both rewrite the same addon folders, so there is only ever one.
         using var running = new Mutex(false, InstanceName, out var first);
         if (!first)
