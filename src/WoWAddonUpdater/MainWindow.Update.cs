@@ -39,7 +39,9 @@ public partial class MainWindow
         if (_settings.LastVersion != AppVersion) Save(_settings with { LastVersion = AppVersion });
     }
 
-    private async void AppUpdate_Click(object? sender, RoutedEventArgs e) => await Run(() => CheckForAppUpdate(automatic: false));
+    private async void AppUpdate_Click(object? sender, RoutedEventArgs e) => await CheckForAppUpdateNow();
+
+    internal Task CheckForAppUpdateNow() => Run(() => CheckForAppUpdate(automatic: false));
 
     // Quiet: it only speaks up in the log. Dev builds never check.
     private async Task AutoUpdateApp()
