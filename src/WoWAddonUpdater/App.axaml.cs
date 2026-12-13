@@ -52,6 +52,13 @@ public partial class App : Application
         _checkItem.Click += (_, _) => _window?.CheckNow();
         _pauseItem = new NativeMenuItem("Pause updates");
         _pauseItem.Click += async (_, _) => { if (_window != null) await _window.TogglePauseAsync(); };
+        var update = new NativeMenuItem("Check for updates");
+        update.Click += async (_, _) =>
+        {
+            // The answer shows in the window.
+            ShowWindow();
+            if (_window != null) await _window.CheckForAppUpdateNow();
+        };
         var quit = new NativeMenuItem("Quit");
         quit.Click += (_, _) => Quit();
 
@@ -60,7 +67,7 @@ public partial class App : Application
         {
             Icon = _icons.Get(TrayMood.Idle),
             ToolTipText = "WoW Addon Updater",
-            Menu = new NativeMenu { Items = { open, settings, new NativeMenuItemSeparator(), _checkItem, _pauseItem, new NativeMenuItemSeparator(), quit } }
+            Menu = new NativeMenu { Items = { open, settings, new NativeMenuItemSeparator(), _checkItem, _pauseItem, new NativeMenuItemSeparator(), update, quit } }
         };
         _tray.Clicked += (_, _) => ShowWindow();
         TrayIcon.SetIcons(this, [_tray]);
