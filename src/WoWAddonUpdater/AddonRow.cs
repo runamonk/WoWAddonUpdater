@@ -42,7 +42,8 @@ public sealed class AddonRow : INotifyPropertyChanged
         get => _updatedAt;
         set
         {
-            if (!Set(ref _updatedAt, value)) return;
+            // Raised even when unchanged: "Today" goes stale after midnight, and each scan sets it again.
+            Set(ref _updatedAt, value);
             Raise(nameof(UpdatedText), nameof(UpdatedTip));
         }
     }
